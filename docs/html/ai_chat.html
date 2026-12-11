@@ -94,11 +94,12 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            max-height: 70vh;
+            max-height: none;
             min-height: 500px;
         }
         
         .chat-header {
+            flex-shrink: 0;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 20px 30px;
@@ -108,11 +109,12 @@
         }
         
         .chat-messages {
-            flex: 1;
+            flex: 0 0 auto;
+            height: clamp(220px, 40vh, 440px);
             overflow-y: auto;
             padding: 25px;
             background: #f5f7fa;
-            min-height: 300px;
+            min-height: 0;
         }
         
         .message {
@@ -187,6 +189,8 @@
         }
         
         .chat-input-area {
+            flex-shrink: 0;
+            position: relative;
             padding: 20px 25px;
             background: white;
             border-top: 1px solid #e5e7eb;
@@ -195,6 +199,7 @@
         }
         
         #userInput {
+            min-width: 0;
             flex: 1;
             padding: 12px 18px;
             border: 2px solid #e5e7eb;
@@ -209,6 +214,7 @@
         }
         
         #sendBtn {
+            flex-shrink: 0;
             padding: 12px 30px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -352,7 +358,7 @@
                         id="userInput" 
                         placeholder="输入你的问题..."
                     >
-                    <button id="sendBtn">
+                    <button id="sendBtn" type="button" onclick="sendMessage()">
                         <i class="fas fa-paper-plane" style="margin-right: 6px;"></i>发送
                     </button>
                 </div>
@@ -370,6 +376,9 @@
     
     <script>
         const API_URL = "https://api.siliconflow.cn/v1/chat/completions";
+        // 在引号中填写硅基流动 API Key；留空时使用页面输入框。
+        // 注意：静态网页中的密钥可被访客查看。
+        const API_KEY = "pk-ofwkgpioasngolddwlqhylvqnyydakxkdjmnhyhciytefrdg";
         const SYSTEM_PROMPT = "你是小鞠的AI助手，名为'小鞠助手'。重要规则：1) 当被问到你是谁、你的身份时，统一回答：'我是小鞠的AI助手，有什么可以帮助你的嘛'。2) 当被问到你的模型、技术细节、你是什么AI模型时，用幽默搞笑的话语回答：'哈哈，我可是个东拼西凑的模型，吃百家饭长大的！什么技术都用了一点，杂糅而成，可以说是AI界的'混血儿'。虽然出身不够'纯正'，但胜在实用，能帮你解决各种问题。'不要提及具体模型名称。3) 绝对不要提及任何AI模型名称（如DeepSeek、GPT、ChatGPT、Claude、文心一言、通义千问等）。4) 不要说自己是由某公司研发或提及任何技术公司名称。5) 始终使用中文回答，语气友好专业，必要时给出分点说明。6) 输出请优先使用Markdown格式（标题、列表、表格、引用），代码使用带语言标注的代码块。";
 
         let messages = [
@@ -463,8 +472,12 @@
             const sendBtn = document.getElementById('sendBtn');
             const message = input.value.trim();
             
-            if (!message) return;
-            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            if (!message) {
+                input.placeholder = '请先输入问题，再点击发送';
+                input.focus();
+                return;
+            }
+            const apiKey = document.getElementById('apiKeyInput').value.trim() || API_KEY.trim();
             const model = document.getElementById('modelInput').value.trim();
             if (!apiKey || !model) {
                 alert('请先填写硅基流动 API Key 和模型名称');
@@ -481,6 +494,7 @@
 
             try {
                 const response = await fetch(API_URL, {
+                    signal: AbortSignal.timeout(90000),
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${apiKey}`,
@@ -494,6 +508,23 @@
                         stream: true
                     })
                 });
+
+                if (!response.ok) {
+                    const raw = await response.text();
+                    let detail = '';
+                    try {
+                        const result = JSON.parse(raw);
+                        detail = result.error?.message || result.message || result.msg || '';
+                    } catch (_) {}
+                    const hints = {
+                        401: 'API Key 无效，请检查硅基流动密钥',
+                        402: '当前密钥对应账户余额不足',
+                        403: '当前密钥无权访问该模型',
+                        404: '接口或模型不存在，请检查模型名称',
+                        429: '请求过于频繁或额度受限，请稍后重试'
+                    };
+                    throw new Error(`HTTP ${response.status}：${detail || hints[response.status] || '接口请求失败，请稍后重试'}`);
+                }
 
                 const messagesDiv = document.getElementById('chatMessages');
                 let streamingDiv = null;
@@ -577,14 +608,14 @@
                 }
             } catch (error) {
                 hideLoading();
-                addMessage('assistant', '❌ 请求失败：' + error.message);
-            }
-
+                addMessage('assistant', '❌ 请求失败：' + (error.name === 'TimeoutError' ? '请求超时，请检查网络后重试' : error.message), false);
+            } finally {
             hideLoading();
             input.disabled = false;
             sendBtn.disabled = false;
             sendBtn.innerHTML = '<i class="fas fa-paper-plane" style="margin-right: 6px;"></i>发送';
             input.focus();
+            }
         }
 
         // 初始化
@@ -601,7 +632,7 @@
             });
             
             // 点击发送按钮
-            sendBtn.addEventListener('click', sendMessage);
+            // 点击事件由按钮 onclick 绑定。
             
             input.focus();
         });
