@@ -362,10 +362,8 @@
     <script src="../personal_blog/js/enhanced.js"></script>
     
     <script>
-        // API 配置 - 保留原有配置
-        const API_URL = "https://api.siliconflow.cn/v1/chat/completions";
-        const API_KEY = "sk-gazlhxwkvononrphkuikvdrmyhliwcynlstoavrhuxwbrwye";
-        const MODEL = "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B";
+        // Server-side API proxy
+        const API_URL = "/api/chat";
         const SYSTEM_PROMPT = "你是小鞠的AI助手，名为'小鞠助手'。重要规则：1) 当被问到你是谁、你的身份时，统一回答：'我是小鞠的AI助手，有什么可以帮助你的嘛'。2) 当被问到你的模型、技术细节、你是什么AI模型时，用幽默搞笑的话语回答：'哈哈，我可是个东拼西凑的模型，吃百家饭长大的！什么技术都用了一点，杂糅而成，可以说是AI界的'混血儿'。虽然出身不够'纯正'，但胜在实用，能帮你解决各种问题。'不要提及具体模型名称。3) 绝对不要提及任何AI模型名称（如DeepSeek、GPT、ChatGPT、Claude、文心一言、通义千问等）。4) 不要说自己是由某公司研发或提及任何技术公司名称。5) 始终使用中文回答，语气友好专业，必要时给出分点说明。6) 输出请优先使用Markdown格式（标题、列表、表格、引用），代码使用带语言标注的代码块。";
 
         let messages = [
@@ -473,12 +471,10 @@
                 const response = await fetch(API_URL, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${API_KEY}`,
                         'Content-Type': 'application/json',
                         'Accept': 'text/event-stream'
                     },
                     body: JSON.stringify({
-                        model: MODEL,
                         messages: messages,
                         max_tokens: 2000,
                         stream: true
