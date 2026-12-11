@@ -307,6 +307,38 @@
             background: transparent;
             padding: 0;
         }
+        #apiSetup {
+            border: 0;
+            border-radius: 20px;
+            padding: 28px;
+            width: min(420px, calc(100vw - 48px));
+            box-sizing: border-box;
+            box-shadow: 0 20px 60px #0003;
+            color: #333;
+        }
+        #apiSetup::backdrop { background: rgba(25, 30, 55, .45); }
+        #apiSetup h2 { margin: 0 0 12px; color: #7160c5; }
+        #apiSetup p { margin: 12px 0; }
+        #apiSetup label { display: block; margin-top: 16px; }
+        #apiSetup input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid #dce0eb;
+            border-radius: 10px;
+            margin-top: 8px;
+        }
+        .setup-note { font-size: 13px; color: #777; }
+        .setup-button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: 0;
+            border-radius: 12px;
+            padding: 12px 22px;
+            cursor: pointer;
+        }
+        #apiSetup .setup-button { width: 100%; margin-top: 10px; }
     </style>
 </head>
 <body class="ai-chat-page">
@@ -345,13 +377,6 @@
                         </div>
                     </div>
                 </div>
-                <div style="padding: 16px 25px; background: white;">
-                    <label for="apiKeyInput">硅基流动 API Key</label>
-                    <input id="apiKeyInput" type="password" autocomplete="off" placeholder="输入你的 API Key，仅本次页面使用" style="width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0;">
-                    <label for="modelInput">模型名称</label>
-                    <input id="modelInput" type="text" value="Pro/deepseek-ai/DeepSeek-V3.2" style="width: 100%; box-sizing: border-box; padding: 10px; margin-top: 8px;">
-                    <small>密钥仅发送给硅基流动，不保存到浏览器。刷新后需重新输入。</small>
-                </div>
                 <div class="chat-input-area">
                     <input 
                         type="text" 
@@ -365,6 +390,22 @@
             </div>
         </main>
     </div>
+
+    <div id="setupEntry" style="text-align: center; margin: 20px;">
+        <button type="button" class="setup-button" onclick="document.getElementById('apiSetup').showModal()">设置 API</button>
+    </div>
+    <dialog id="apiSetup" aria-labelledby="setupTitle">
+        <form id="apiSetupForm">
+            <h2 id="setupTitle">设置 AI 助手</h2>
+            <p>填写硅基流动配置，开始本次聊天。</p>
+            <label for="apiKeyInput">API Key</label>
+            <input id="apiKeyInput" type="password" autocomplete="off" placeholder="输入硅基流动 API Key">
+            <label for="modelInput">模型名称</label>
+            <input id="modelInput" type="text" value="Pro/deepseek-ai/DeepSeek-V3.2" required>
+            <p class="setup-note">配置仅用于当前页面，刷新后需重新设置。</p>
+            <button type="submit" class="setup-button">确认并开始聊天</button>
+        </form>
+    </dialog>
 
     <div id="footer-mount"></div>
     <a href="#" class="back-to-top"><i class="fas fa-arrow-up"></i></a>
@@ -381,6 +422,7 @@
         const API_KEY = "pk-ofwkgpioasngolddwlqhylvqnyydakxkdjmnhyhciytefrdg";
         const SYSTEM_PROMPT = "你是小鞠的AI助手，名为'小鞠助手'。重要规则：1) 当被问到你是谁、你的身份时，统一回答：'我是小鞠的AI助手，有什么可以帮助你的嘛'。2) 当被问到你的模型、技术细节、你是什么AI模型时，用幽默搞笑的话语回答：'哈哈，我可是个东拼西凑的模型，吃百家饭长大的！什么技术都用了一点，杂糅而成，可以说是AI界的'混血儿'。虽然出身不够'纯正'，但胜在实用，能帮你解决各种问题。'不要提及具体模型名称。3) 绝对不要提及任何AI模型名称（如DeepSeek、GPT、ChatGPT、Claude、文心一言、通义千问等）。4) 不要说自己是由某公司研发或提及任何技术公司名称。5) 始终使用中文回答，语气友好专业，必要时给出分点说明。6) 输出请优先使用Markdown格式（标题、列表、表格、引用），代码使用带语言标注的代码块。";
 
+        let setupComplete = false;
         let messages = [
             { role: 'system', content: SYSTEM_PROMPT }
         ];
@@ -470,6 +512,10 @@
         async function sendMessage() {
             const input = document.getElementById('userInput');
             const sendBtn = document.getElementById('sendBtn');
+            if (!setupComplete) {
+                document.getElementById('apiSetup').showModal();
+                return;
+            }
             const message = input.value.trim();
             
             if (!message) {
@@ -620,6 +666,31 @@
 
         // 初始化
         document.addEventListener('DOMContentLoaded', function() {
+            const dialog = document.getElementById('apiSetup');
+            document.getElementById('apiSetupForm').addEventListener('submit', function(event) {
+                event.preventDefault();
+                const keyInput = document.getElementById('apiKeyInput');
+                if (!keyInput.value.trim() && !API_KEY.trim()) {
+                    keyInput.setCustomValidity('请填写硅基流动 API Key');
+                    keyInput.reportValidity();
+                    return;
+                }
+                const modelInput = document.getElementById('modelInput');
+                if (!modelInput.value.trim()) {
+                    modelInput.setCustomValidity('请填写模型名称');
+                    modelInput.reportValidity();
+                    return;
+                }
+                setupComplete = true;
+                dialog.close();
+                document.getElementById('setupEntry').hidden = true;
+                document.getElementById('userInput').focus();
+            });
+            for (const id of ['apiKeyInput', 'modelInput']) {
+                document.getElementById(id).addEventListener('input', event => event.target.setCustomValidity(''));
+            }
+            dialog.showModal();
+
             const input = document.getElementById('userInput');
             const sendBtn = document.getElementById('sendBtn');
             
@@ -634,7 +705,6 @@
             // 点击发送按钮
             // 点击事件由按钮 onclick 绑定。
             
-            input.focus();
         });
     </script>
 </body>
