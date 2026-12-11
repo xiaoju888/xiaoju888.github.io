@@ -339,6 +339,13 @@
                         </div>
                     </div>
                 </div>
+                <div style="padding: 16px 25px; background: white;">
+                    <label for="apiKeyInput">硅基流动 API Key</label>
+                    <input id="apiKeyInput" type="password" autocomplete="off" placeholder="输入你的 API Key，仅本次页面使用" style="width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0;">
+                    <label for="modelInput">模型名称</label>
+                    <input id="modelInput" type="text" value="Pro/deepseek-ai/DeepSeek-V3.2" style="width: 100%; box-sizing: border-box; padding: 10px; margin-top: 8px;">
+                    <small>密钥仅发送给硅基流动，不保存到浏览器。刷新后需重新输入。</small>
+                </div>
                 <div class="chat-input-area">
                     <input 
                         type="text" 
@@ -362,8 +369,7 @@
     <script src="../personal_blog/js/enhanced.js"></script>
     
     <script>
-        // Server-side API proxy
-        const API_URL = "/api/chat";
+        const API_URL = "https://api.siliconflow.cn/v1/chat/completions";
         const SYSTEM_PROMPT = "你是小鞠的AI助手，名为'小鞠助手'。重要规则：1) 当被问到你是谁、你的身份时，统一回答：'我是小鞠的AI助手，有什么可以帮助你的嘛'。2) 当被问到你的模型、技术细节、你是什么AI模型时，用幽默搞笑的话语回答：'哈哈，我可是个东拼西凑的模型，吃百家饭长大的！什么技术都用了一点，杂糅而成，可以说是AI界的'混血儿'。虽然出身不够'纯正'，但胜在实用，能帮你解决各种问题。'不要提及具体模型名称。3) 绝对不要提及任何AI模型名称（如DeepSeek、GPT、ChatGPT、Claude、文心一言、通义千问等）。4) 不要说自己是由某公司研发或提及任何技术公司名称。5) 始终使用中文回答，语气友好专业，必要时给出分点说明。6) 输出请优先使用Markdown格式（标题、列表、表格、引用），代码使用带语言标注的代码块。";
 
         let messages = [
@@ -458,6 +464,12 @@
             const message = input.value.trim();
             
             if (!message) return;
+            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            const model = document.getElementById('modelInput').value.trim();
+            if (!apiKey || !model) {
+                alert('请先填写硅基流动 API Key 和模型名称');
+                return;
+            }
 
             input.disabled = true;
             sendBtn.disabled = true;
@@ -471,10 +483,12 @@
                 const response = await fetch(API_URL, {
                     method: 'POST',
                     headers: {
+                        'Authorization': `Bearer ${apiKey}`,
                         'Content-Type': 'application/json',
                         'Accept': 'text/event-stream'
                     },
                     body: JSON.stringify({
+                        model,
                         messages: messages,
                         max_tokens: 2000,
                         stream: true
@@ -559,13 +573,14 @@
                     }
                 } else {
                     const result = await response.json().catch(() => ({}));
-                    addMessage('assistant', '❌ 抱歉，出现了错误：' + (result.message || '未知错误'));
+                    addMessage('assistant', '❌ 抱歉，出现了错误：' + (result.error?.message || result.message || `HTTP ${response.status}`), false);
                 }
             } catch (error) {
                 hideLoading();
                 addMessage('assistant', '❌ 请求失败：' + error.message);
             }
 
+            hideLoading();
             input.disabled = false;
             sendBtn.disabled = false;
             sendBtn.innerHTML = '<i class="fas fa-paper-plane" style="margin-right: 6px;"></i>发送';
